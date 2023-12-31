@@ -1,0 +1,7 @@
+name = "SinglePulseSearch"
+uuid = "b1afc98d-1fb5-495c-a24c-30beed15e616"
+authors = ["Ujjwal Panda <ujjwalpanda97@gmail.com> and contributors"]
+version = "0.0.1"
+
+[compat]
+julia = "1.9"
