@@ -1,4 +1,4 @@
-using FFTW: plan_rfft, plan_irfft
+using FFTW: plan_irfft, plan_rfft
 using LinearAlgebra: mul!
 
 """

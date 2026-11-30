@@ -6,7 +6,7 @@ Matched-filter search for single pulses in dedispersed time series (Cordes & McL
 """
 module SinglePulseSearch
 
-export single_pulse_search, SinglePulseCandidate, SearchConfig, DEFAULT_DOWNFACTS
+export SearchConfig, SinglePulseCandidate, single_pulse_search
 
 include("types.jl")
 include("detrend.jl")

@@ -1,7 +1,7 @@
 using SinglePulseSearch
-using SinglePulseSearch: boxcar_kernel, Workspace, convolve!, linear_detrend!, robust_std,
-    pseudo_median, normalise_blocks!, block_ranges, select_downfacts, SearchGeometry,
-    prune_related1, prune_related2, prune_border_cases
+using SinglePulseSearch: SearchGeometry, Workspace, block_ranges, boxcar_kernel, convolve!,
+    linear_detrend!, normalise_blocks!, prune_border_cases, prune_related1, prune_related2,
+    pseudo_median, robust_std, select_downfacts
 using LinearAlgebra: mul!
 using Random
 using StableRNGs
