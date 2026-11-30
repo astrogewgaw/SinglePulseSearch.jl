@@ -1,3 +1,6 @@
+using FFTW: plan_rfft, plan_irfft
+using LinearAlgebra: mul!
+
 """
     boxcar_kernel(d, fftlen)
 

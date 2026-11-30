@@ -1,3 +1,5 @@
+using Statistics: median, std
+
 """
     linear_detrend!(x)
 

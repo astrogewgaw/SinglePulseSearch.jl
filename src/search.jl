@@ -1,3 +1,5 @@
+using LinearAlgebra: mul!
+
 # Search one (already copied) Float32 time series. `ts` is modified in place.
 function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
                   cfg::SearchConfig, geom::SearchGeometry, offregions)

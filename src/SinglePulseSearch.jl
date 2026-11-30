@@ -6,10 +6,6 @@ Matched-filter search for single pulses in dedispersed time series (Cordes & McL
 """
 module SinglePulseSearch
 
-using FFTW: plan_rfft, plan_irfft
-using LinearAlgebra: mul!
-using Statistics: median, std
-
 export single_pulse_search, SinglePulseCandidate, SearchConfig, DEFAULT_DOWNFACTS
 
 include("types.jl")
