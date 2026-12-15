@@ -2,7 +2,7 @@
 
 julia_version = "1.13.4"
 manifest_format = "2.1"
-project_hash = "2a4643a720c2ca3211cd06d6bcf8bb66e91e7cda"
+project_hash = "b27f4bbdf714581dc95b3c2209c16d3813b97c1e"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -209,10 +209,10 @@ uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 version = "1.11.0"
 
 [[deps.SinglePulseSearch]]
-deps = ["FFTW", "LinearAlgebra", "Statistics"]
+deps = ["FFTW", "LinearAlgebra", "Statistics", "TimeDomainData"]
 path = ".."
 uuid = "b1afc98d-1fb5-495c-a24c-30beed15e616"
-version = "0.0.1"
+version = "0.0.2"
 
 [[deps.StableRNGs]]
 deps = ["Random"]
@@ -252,6 +252,11 @@ version = "1.10.0"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 version = "1.11.0"
+
+[[deps.TimeDomainData]]
+path = "../../TimeDomainData"
+uuid = "05de5e89-5509-4d12-b219-f9b67abd371d"
+version = "0.1.0"
 
 [[deps.UUIDs]]
 deps = ["Random", "SHA"]

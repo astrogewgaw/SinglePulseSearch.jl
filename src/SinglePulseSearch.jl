@@ -6,6 +6,8 @@ Matched-filter search for single pulses in dedispersed time series (Cordes & McL
 """
 module SinglePulseSearch
 
+using TimeDomainData: DMTransform, TimeSeries, dm, dms, sampletime
+
 export SearchConfig, SinglePulseCandidate, single_pulse_search
 
 include("types.jl")
@@ -13,5 +15,6 @@ include("detrend.jl")
 include("kernels.jl")
 include("prune.jl")
 include("search.jl")
+include("timedomain.jl")
 
 end

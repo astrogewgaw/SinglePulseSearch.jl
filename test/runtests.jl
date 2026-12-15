@@ -7,6 +7,7 @@ using Random
 using StableRNGs
 using Statistics
 using Test
+using TimeDomainData
 
 cand(sample, sigma, d) = SinglePulseCandidate(0.0, sigma, sample * 1e-3, sample, d)
 
@@ -200,5 +201,28 @@ cand(sample, sigma, d) = SinglePulseCandidate(0.0, sigma, sample * 1e-3, sample,
         @test all(dm -> any(c -> c.dm == dm, expected), dms)
         @test_throws DimensionMismatch single_pulse_search(series, 1e-3, dms[1:2])
         @test isempty(single_pulse_search(Vector{Float32}[], 1e-3, Float64[]))
+    end
+
+    @testset "TimeDomainData" begin
+        rng = StableRNG(7)
+        dms = [0.0, 10.0, 20.0]
+        X = randn(rng, Float32, 50_000, 3)
+        at = (10_500, 20_500, 40_500)          # mid-block, clear of bad-block flagging
+        for j in 1:3
+            X[at[j]+1:at[j]+10, j] .+= 15 / sqrt(10)
+        end
+        ts = TimeSeries(X[:, 2]; tsamp=1e-3, tstart=60000.0, dm=10.0, fref=1500.0)
+        @test single_pulse_search(ts) == single_pulse_search(X[:, 2], 1e-3; dm=10.0)
+        @test single_pulse_search(ts; threshold=6.0) == single_pulse_search(X[:, 2], 1e-3; dm=10.0, threshold=6.0)
+        @test single_pulse_search(ts, SearchConfig(; fast=true)) ==
+              single_pulse_search(X[:, 2], 1e-3, SearchConfig(; fast=true); dm=10.0)
+        @test any(c -> c.dm == 10.0 && abs(c.sample - at[2]) ≤ 10, single_pulse_search(ts))
+
+        dmt = DMTransform(X; dms, tsamp=1e-3, tstart=60000.0)
+        expected = single_pulse_search(X, 1e-3, dms)
+        @test single_pulse_search(dmt) == expected
+        @test single_pulse_search(dmt; ntasks=2) == expected
+        @test single_pulse_search(dmt, SearchConfig(); ntasks=3) == expected
+        @test all(j -> any(c -> c.dm == dms[j] && abs(c.sample - at[j]) ≤ 10, expected), 1:3)
     end
 end
