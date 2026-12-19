@@ -1,8 +1,13 @@
-using LinearAlgebra: mul!
-
 # Search one (already copied) Float32 time series. `ts` is modified in place.
-function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
-                  cfg::SearchConfig, geom::SearchGeometry, offregions)
+function _search!(
+        ws::Workspace,
+        ts::Vector{Float32},
+        dt::Real,
+        dm::Real,
+        cfg::SearchConfig,
+        geom::SearchGeometry,
+        offregions,
+    )
     (; detrendlen, chunklen, overlap) = geom
     (; threshold) = cfg
     downfacts = ws.downfacts
@@ -20,7 +25,9 @@ function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
         @warn "Skipping DM = $dm: $N samples is fewer than 3 blocks of $detrendlen samples."
         return cands
     end
-    isbad = normalise_blocks!(ts, detrendlen; fast=cfg.fast, badblocks=cfg.badblocks)
+    isbad = normalise_blocks!(
+        ts, detrendlen; fast = cfg.fast, badblocks = cfg.badblocks
+    )
     blockbad(bin) = isbad[min(bin ÷ detrendlen, numblocks - 1) + 1]
 
     chunk = ws.chunk
@@ -45,7 +52,8 @@ function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
             v = chunk[overlap + k]
             if v > threshold
                 bin = start + k - 1
-                blockbad(bin) || push!(cands, SinglePulseCandidate(dm, v, bin * dt, bin, 1))
+                blockbad(bin) ||
+                    push!(cands, SinglePulseCandidate(dm, v, bin * dt, bin, 1))
             end
         end
 
@@ -65,13 +73,15 @@ function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
             for i in eachindex(hibins)
                 keep[i] || continue
                 bin = hibins[i]
-                blockbad(bin) || push!(cands, SinglePulseCandidate(dm, hivals[i], bin * dt, bin, d))
+                blockbad(bin) || push!(
+                    cands, SinglePulseCandidate(dm, hivals[i], bin * dt, bin, d)
+                )
             end
         end
     end
 
     # A stable sort by sample reproduces PRESTO's bisect.insort ordering.
-    sort!(cands; by=c -> c.sample, alg=MergeSort)
+    sort!(cands; by = c -> c.sample, alg = MergeSort)
     cands = prune_related2(cands, downfacts)
     if offregions !== nothing && !isempty(offregions)
         cands = prune_border_cases(cands, offregions)
@@ -80,9 +90,11 @@ function _search!(ws::Workspace, ts::Vector{Float32}, dt::Real, dm::Real,
 end
 
 """
-    single_pulse_search(x, dt; dm=0.0, offregions=nothing, threshold=5.0, maxwidth=0.0,
-                        detrendfact=1, fast=false, badblocks=true)
-    single_pulse_search(x, dt, cfg::SearchConfig; dm=0.0, offregions=nothing)
+    single_pulse_search(
+        x, dt; dm = 0.0, offregions = nothing, threshold = 5.0, maxwidth = 0.0,
+        detrendfact = 1, fast = false, badblocks = true
+    )
+    single_pulse_search(x, dt, cfg::SearchConfig; dm = 0.0, offregions = nothing)
 
 Search the dedispersed time series `x` (sampling time `dt` seconds) for single pulses by
 matched filtering with boxcars, following PRESTO's `single_pulse_search.py`. Returns a
@@ -92,32 +104,50 @@ matched filtering with boxcars, following PRESTO's `single_pulse_search.py`. Ret
 `(off, on)` pairs of zero-based sample indices delimiting padded stretches of data: `off` is
 the last good sample before the padding and `on` the first good sample after it (PRESTO's
 `.inf` on/off pairs). Candidates overlapping padding are removed. If the last pair has
-`on == length(x) - 1`, the data are treated as padded to the end and truncated after `off`. See [`SearchConfig`](@ref) for the other options.
+`on == length(x) - 1`, the data are treated as padded to the end and truncated after `off`.
+See [`SearchConfig`](@ref) for the other options.
 """
-function single_pulse_search(x::AbstractVector{<:Real}, dt::Real, cfg::SearchConfig;
-                             dm::Real=0.0, offregions=nothing)
+function single_pulse_search(
+        x::AbstractVector{<:Real},
+        dt::Real,
+        cfg::SearchConfig;
+        dm::Real = 0.0,
+        offregions = nothing,
+    )
     dt > 0 || throw(ArgumentError("dt must be positive, got $dt"))
     geom = SearchGeometry(cfg)
     ws = Workspace(geom.fftlen, select_downfacts(dt, cfg.maxwidth))
     return _search!(ws, Vector{Float32}(x), dt, dm, cfg, geom, offregions)
 end
 
-single_pulse_search(x::AbstractVector{<:Real}, dt::Real; dm::Real=0.0, offregions=nothing, kwargs...) =
-    single_pulse_search(x, dt, SearchConfig(; kwargs...); dm, offregions)
+function single_pulse_search(
+        x::AbstractVector{<:Real}, dt::Real; dm::Real = 0.0, offregions = nothing, kwargs...
+    )
+    return single_pulse_search(x, dt, SearchConfig(; kwargs...); dm, offregions)
+end
 
 """
-    single_pulse_search(series, dt, dms; ntasks=Threads.nthreads(), offregions=nothing, kwargs...)
+    single_pulse_search(
+        series, dt, dms; ntasks = Threads.nthreads(), offregions = nothing,
+        kwargs...
+    )
     single_pulse_search(series, dt, dms, cfg::SearchConfig; ntasks, offregions)
 
 Search several dedispersed time series, one per trial DM in `dms`, all with sampling time
 `dt`. `series` is either a vector of vectors or a matrix with one column per DM. The trials
 are split among `ntasks` tasks. Returns the candidates of all DMs, in the order of `dms`.
 """
-function single_pulse_search(series::AbstractVector{<:AbstractVector{<:Real}}, dt::Real,
-                             dms::AbstractVector{<:Real}, cfg::SearchConfig;
-                             ntasks::Integer=Threads.nthreads(), offregions=nothing)
+function single_pulse_search(
+        series::AbstractVector{<:AbstractVector{<:Real}},
+        dt::Real,
+        dms::AbstractVector{<:Real},
+        cfg::SearchConfig;
+        ntasks::Integer = Threads.nthreads(),
+        offregions = nothing,
+    )
     n = length(series)
-    length(dms) == n || throw(DimensionMismatch("got $n time series but $(length(dms)) DMs"))
+    length(dms) == n ||
+        throw(DimensionMismatch("got $n time series but $(length(dms)) DMs"))
     dt > 0 || throw(ArgumentError("dt must be positive, got $dt"))
     ntasks >= 1 || throw(ArgumentError("ntasks must be positive, got $ntasks"))
     n == 0 && return SinglePulseCandidate[]
@@ -130,15 +160,33 @@ function single_pulse_search(series::AbstractVector{<:AbstractVector{<:Real}}, d
     results = Vector{Vector{SinglePulseCandidate}}(undef, n)
     @sync for (ws, part) in zip(workspaces, parts)
         Threads.@spawn for i in part
-            results[i] = _search!(ws, Vector{Float32}(series[i]), dt, dms[i], cfg, geom, offregions)
+            results[i] = _search!(
+                ws, Vector{Float32}(series[i]), dt, dms[i], cfg, geom, offregions
+            )
         end
     end
     return reduce(vcat, results)
 end
 
-single_pulse_search(series::AbstractVector{<:AbstractVector{<:Real}}, dt::Real, dms::AbstractVector{<:Real};
-                    ntasks::Integer=Threads.nthreads(), offregions=nothing, kwargs...) =
-    single_pulse_search(series, dt, dms, SearchConfig(; kwargs...); ntasks, offregions)
+function single_pulse_search(
+        series::AbstractVector{<:AbstractVector{<:Real}},
+        dt::Real,
+        dms::AbstractVector{<:Real};
+        ntasks::Integer = Threads.nthreads(),
+        offregions = nothing,
+        kwargs...,
+    )
+    return single_pulse_search(
+        series, dt, dms, SearchConfig(; kwargs...); ntasks, offregions
+    )
+end
 
-single_pulse_search(X::AbstractMatrix{<:Real}, dt::Real, dms::AbstractVector{<:Real}, args...; kwargs...) =
-    single_pulse_search(collect(eachcol(X)), dt, dms, args...; kwargs...)
+function single_pulse_search(
+        X::AbstractMatrix{<:Real},
+        dt::Real,
+        dms::AbstractVector{<:Real},
+        args...;
+        kwargs...,
+    )
+    return single_pulse_search(collect(eachcol(X)), dt, dms, args...; kwargs...)
+end

@@ -1,6 +1,3 @@
-using FFTW: plan_irfft, plan_rfft
-using LinearAlgebra: mul!
-
 """
     boxcar_kernel(d, fftlen)
 
@@ -24,7 +21,7 @@ end
 FFT plans, boxcar kernel spectra and buffers for searching chunks of `fftlen` samples.
 A workspace is not thread-safe; use one per task.
 """
-struct Workspace{F,I}
+struct Workspace{F, I}
     fftlen::Int
     downfacts::Vector{Int}
     kernels::Vector{Vector{ComplexF32}}
@@ -44,13 +41,24 @@ function Workspace(fftlen::Integer, downfacts::AbstractVector{<:Integer})
     fwd = plan_rfft(chunk)
     inv = plan_irfft(prod, fftlen)
     kernels = [fwd * boxcar_kernel(d, fftlen) for d in downfacts]
-    return Workspace(Int(fftlen), collect(Int, downfacts), kernels, chunk, spec, prod, out, fwd, inv)
+    return Workspace(
+        Int(fftlen),
+        collect(Int, downfacts),
+        kernels,
+        chunk,
+        spec,
+        prod,
+        out,
+        fwd,
+        inv,
+    )
 end
 
 """
     convolve!(ws, k)
 
-Circularly convolve `ws.chunk` with the `k`-th boxcar, given that `ws.spec` already holds the
+Circularly convolve `ws.chunk` with the `k`-th boxcar, given that `ws.spec` already holds
+the
 spectrum of `ws.chunk`. The result is written to (and returned as) `ws.out`.
 """
 function convolve!(ws::Workspace, k::Integer)

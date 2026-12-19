@@ -33,10 +33,12 @@ end
 """
     SearchConfig(; threshold=5.0, maxwidth=0.0, detrendfact=1, fast=false, badblocks=true)
 
-Parameters of the search. They correspond to the options of PRESTO's `single_pulse_search.py`:
+Parameters of the search. They correspond to the options of PRESTO's
+`single_pulse_search.py`:
 
 - `threshold` (`-t`): significance threshold (σ) for candidates.
-- `maxwidth` (`-m`): largest boxcar width to try, in seconds. `0` means up to $(MAX_DOWNFACT) samples.
+- `maxwidth` (`-m`): largest boxcar width to try, in seconds. `0` means up to
+  $(MAX_DOWNFACT) samples.
 - `detrendfact` (`-d`): detrending block length is `detrendfact * 1000` samples.
   Must be one of $(VALID_DETRENDFACTS).
 - `fast` (`-f`): subtract each block's median instead of a linear fit.
@@ -50,18 +52,31 @@ struct SearchConfig
     badblocks::Bool
 
     function SearchConfig(threshold, maxwidth, detrendfact, fast, badblocks)
-        isfinite(threshold) || throw(ArgumentError("threshold must be finite, got $threshold"))
-        (isfinite(maxwidth) && maxwidth >= 0) ||
-            throw(ArgumentError("maxwidth must be a finite non-negative number, got $maxwidth"))
-        detrendfact in VALID_DETRENDFACTS ||
-            throw(ArgumentError("detrendfact must be one of $(VALID_DETRENDFACTS), got $detrendfact"))
-        new(threshold, maxwidth, detrendfact, fast, badblocks)
+        isfinite(threshold) ||
+            throw(ArgumentError("threshold must be finite, got $threshold"))
+        (isfinite(maxwidth) && maxwidth >= 0) || throw(
+            ArgumentError(
+                "maxwidth must be a finite non-negative number, got $maxwidth"
+            ),
+        )
+        detrendfact in VALID_DETRENDFACTS || throw(
+            ArgumentError(
+                "detrendfact must be one of $(VALID_DETRENDFACTS), got $detrendfact",
+            ),
+        )
+        return new(threshold, maxwidth, detrendfact, fast, badblocks)
     end
 end
 
-SearchConfig(; threshold::Real=5.0, maxwidth::Real=0.0, detrendfact::Integer=1,
-             fast::Bool=false, badblocks::Bool=true) =
-    SearchConfig(threshold, maxwidth, detrendfact, fast, badblocks)
+function SearchConfig(;
+        threshold::Real = 5.0,
+        maxwidth::Real = 0.0,
+        detrendfact::Integer = 1,
+        fast::Bool = false,
+        badblocks::Bool = true,
+    )
+    return SearchConfig(threshold, maxwidth, detrendfact, fast, badblocks)
+end
 
 """
     SearchGeometry

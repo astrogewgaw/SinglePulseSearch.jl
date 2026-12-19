@@ -29,7 +29,9 @@ end
 Among detections at one boxcar width, keep only the strongest of those within
 `downfact ÷ 2` samples of each other. `bins` must be sorted.
 """
-function prune_related1(bins::AbstractVector{<:Integer}, sigmas::AbstractVector{<:Real}, downfact::Integer)
+function prune_related1(
+        bins::AbstractVector{<:Integer}, sigmas::AbstractVector{<:Real}, downfact::Integer
+    )
     window = downfact ÷ 2
     return .!_prune_mask(bins, sigmas, window, (_, _) -> window)
 end

@@ -1,12 +1,10 @@
-using Statistics: median, std
-
 """
     linear_detrend!(x)
 
 Subtract the least-squares straight line from `x` in place (like `scipy.signal.detrend`
 with `type="linear"`).
 """
-function linear_detrend!(x::AbstractVector{T}) where {T<:AbstractFloat}
+function linear_detrend!(x::AbstractVector{T}) where {T <: AbstractFloat}
     n = length(x)
     n == 0 && return x
     tm = (n - 1) / 2
@@ -56,16 +54,16 @@ function pseudo_median(stds::AbstractVector{<:Real})
     n = length(s)
     n >= 3 || throw(ArgumentError("need at least 3 blocks, got $n"))
     h = n ÷ 2
-    locut = argmax(view(s, 2:h+1) .- view(s, 1:h))            # = numpy argmax + 1
-    hicut = (argmax(view(s, h+2:n) .- view(s, h+1:n-1)) - 1) + h - 2
+    locut = argmax(view(s, 2:(h + 1)) .- view(s, 1:h))            # = numpy argmax + 1
+    hicut = (argmax(view(s, (h + 2):n) .- view(s, (h + 1):(n - 1))) - 1) + h - 2
     kept = view(s, (locut + 1):_pystop(hicut, n))
-    std_stds = isempty(kept) ? NaN : std(kept; corrected=false)
+    std_stds = isempty(kept) ? NaN : std(kept; corrected = false)
     median_stds = s[_pyindex(fld(locut + hicut, 2), n)]
     return median_stds, std_stds
 end
 
 """
-    normalise_blocks!(ts, detrendlen; fast=false, badblocks=true) -> isbad::BitVector
+    normalise_blocks!(ts, detrendlen; fast = false, badblocks = true) -> isbad::BitVector
 
 Split `ts` into blocks of `detrendlen` samples (the last block takes the remainder),
 detrend each block, divide it by its robust standard deviation and zero out bad blocks,
@@ -74,11 +72,19 @@ all in place. Returns a mask over blocks that is `true` for bad or dead blocks.
 Dead blocks (σ ≤ 10⁻³ × median σ) are always flagged. If `badblocks` is set, blocks whose
 σ is more than 4 spreads from the pseudo-median are flagged as well.
 """
-function normalise_blocks!(ts::AbstractVector{T}, detrendlen::Integer;
-                           fast::Bool=false, badblocks::Bool=true) where {T<:AbstractFloat}
+function normalise_blocks!(
+        ts::AbstractVector{T},
+        detrendlen::Integer;
+        fast::Bool = false,
+        badblocks::Bool = true,
+    ) where {T <: AbstractFloat}
     N = length(ts)
     numblocks = N ÷ detrendlen
-    numblocks >= 3 || throw(ArgumentError("need at least 3 blocks of $detrendlen samples, got $N samples"))
+    numblocks >= 3 || throw(
+        ArgumentError(
+            "need at least 3 blocks of $detrendlen samples, got $N samples"
+        ),
+    )
     ranges = block_ranges(N, detrendlen)
 
     stds = zeros(Float64, numblocks)
@@ -102,7 +108,7 @@ function normalise_blocks!(ts::AbstractVector{T}, detrendlen::Integer;
 
     median_stds, std_stds = pseudo_median(stds)
     isbad = falses(numblocks)
-    dead = stds .<= 1e-3 * median(stds)
+    dead = stds .<= 1.0e-3 * median(stds)
     if badblocks
         lo, hi = median_stds - 4std_stds, median_stds + 4std_stds
         isbad .= (stds .< lo) .| (stds .> hi)
@@ -126,5 +132,8 @@ Index ranges of the detrending blocks; the last block absorbs the remainder.
 """
 function block_ranges(N::Integer, detrendlen::Integer)
     numblocks = N ÷ detrendlen
-    return [((ii - 1) * detrendlen + 1):(ii == numblocks ? N : ii * detrendlen) for ii in 1:numblocks]
+    return [
+        ((ii - 1) * detrendlen + 1):(ii == numblocks ? N : ii * detrendlen) for
+            ii in 1:numblocks
+    ]
 end

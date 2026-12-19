@@ -6,6 +6,9 @@ Matched-filter search for single pulses in dedispersed time series (Cordes & McL
 """
 module SinglePulseSearch
 
+using FFTW: plan_irfft, plan_rfft
+using LinearAlgebra: mul!
+using Statistics: median, std
 using TimeDomainRadioData: DMTransform, TimeSeries, dm, dms, sampletime
 
 export SearchConfig, SinglePulseCandidate, single_pulse_search
