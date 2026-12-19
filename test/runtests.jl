@@ -7,7 +7,7 @@ using Random
 using StableRNGs
 using Statistics
 using Test
-using TimeDomainData
+using TimeDomainRadioData
 
 cand(sample, sigma, d) = SinglePulseCandidate(0.0, sigma, sample * 1e-3, sample, d)
 
@@ -203,7 +203,7 @@ cand(sample, sigma, d) = SinglePulseCandidate(0.0, sigma, sample * 1e-3, sample,
         @test isempty(single_pulse_search(Vector{Float32}[], 1e-3, Float64[]))
     end
 
-    @testset "TimeDomainData" begin
+    @testset "TimeDomainRadioData" begin
         rng = StableRNG(7)
         dms = [0.0, 10.0, 20.0]
         X = randn(rng, Float32, 50_000, 3)

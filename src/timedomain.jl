@@ -1,4 +1,4 @@
-# Methods on TimeDomainData's `TimeSeries` and `DMTransform`, which carry their
+# Methods on TimeDomainRadioData's `TimeSeries` and `DMTransform`, which carry their
 # own sampling time and DMs. Candidate times are, as for plain arrays, seconds
 # from the start of the data, `starttime(x)`, and refer to `reffreq(x)`.
 

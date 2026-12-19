@@ -6,7 +6,7 @@ Matched-filter search for single pulses in dedispersed time series (Cordes & McL
 """
 module SinglePulseSearch
 
-using TimeDomainData: DMTransform, TimeSeries, dm, dms, sampletime
+using TimeDomainRadioData: DMTransform, TimeSeries, dm, dms, sampletime
 
 export SearchConfig, SinglePulseCandidate, single_pulse_search
 
