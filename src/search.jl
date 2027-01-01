@@ -29,7 +29,11 @@ function _search!(
     all(isfinite, ts) ||
         throw(ArgumentError("the time series at DM = $dm has NaN or Inf samples"))
     isbad = normalise_blocks!(
-        ts, detrendlen; fast = cfg.fast, badblocks = cfg.badblocks
+        ts,
+        detrendlen;
+        fast = cfg.fast,
+        badblocks = cfg.badblocks,
+        maxdownfact = maximum(downfacts),
     )
     blockbad(bin) = isbad[min(bin ÷ detrendlen, numblocks - 1) + 1]
 

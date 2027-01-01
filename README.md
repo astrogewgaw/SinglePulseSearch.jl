@@ -73,13 +73,13 @@ Every form takes these keywords:
 All but `offregions` can also be bundled into a `SearchConfig`, and passed after the other arguments, as in `single_pulse_search(x, δt, SearchConfig(; threshold = 6.0))`. Some things to keep in mind:
 
 - **Wide pulses.** The widest boxcar has 300 samples, whatever the value of `maxwidth`, so downsample the data first to search for wider pulses. Detrending also removes part of a pulse that is not much shorter than a block, so use a larger `detrendfact` (e.g. `8`) along with a large `maxwidth`.
-- **Bright, wide pulses.** A pulse that is both bright and wide can make its own block look bad, and is then lost along with it. In our simulations, this happened to 15% or more of the pulses with an S/N of 15 and a width of 30 samples. Use `badblocks = false` if this matters.
+- **Bright pulses.** A block that looks bad is kept if its noise is normal without its brightest pulse. A block with several bright pulses, or with a pulse wider than the widest boxcar, can still be lost. Use `badblocks = false` if this matters.
 - **Invalid samples.** Data with `NaN` or infinite samples throws an `ArgumentError`, so replace them first.
 
 ## How it works
 
 1. The time series is split into blocks, and a linear fit is subtracted from each. The noise $\sigma$ of each block is estimated from the central 95% of its values.
-2. Blocks that are constant, or have almost no noise, are ignored. With `badblocks`, so are those whose $\sigma$ is more than 4 standard deviations away from that of a typical block. Every other block is divided by its $\sigma$.
+2. Blocks that are constant, or have almost no noise, are ignored. With `badblocks`, so are those whose $\sigma$ is more than 4 standard deviations away from that of a typical block, unless it is normal once the brightest pulse in the block is left out. Every other block is divided by its $\sigma$.
 3. The time series is convolved with boxcars of $w =$ 2, 3, 4, 6, 9, 14, 20, 30, 45, 70, 100, 150, 220 and 300 samples, up to `maxwidth`, via FFTs of overlapping chunks. Each boxcar has a height of $1 / \sqrt{w}$, so that the noise stays at unit variance and the output is the S/N itself:
 
 $$\mathrm{S/N} = \frac{1}{\sigma \sqrt{w}} \sum _{i = 1} ^{w} x _{i}.$$
@@ -88,22 +88,19 @@ $$\mathrm{S/N} = \frac{1}{\sigma \sqrt{w}} \sum _{i = 1} ^{w} x _{i}.$$
 
 ## Differences from `PRESTO`
 
-The tests compare the candidates with those from `PRESTO`'s own script. The differences are:
+The tests compare the candidates with those from `PRESTO`'s own script, as of 31 December 2026. The differences are:
 
 - There is no file input/output, no command-line interface, and no plotting.
-- Bad blocks are only looked for when there are at least 50 blocks that are not constant. With fewer, `PRESTO` often ignores good blocks: with 10 blocks of pure noise, it ignores about 40% of them.
-- Constant blocks, such as padding, do not count when finding the noise of a typical block. In `PRESTO`, when they make up more than half of the data, every good block is ignored.
+- Constant blocks, such as padding, do not count when finding the noise of a typical block. In `PRESTO`, when they make up more than half of the data, every good block is ignored. With less padding, the two can disagree on blocks that are barely good or bad.
 - Chunks overlap by 200 samples on each side, instead of 96. In `PRESTO`, boxcars of 220 and 300 samples wrap around the ends of a chunk, so a bright pulse near one end can produce a false candidate near the other.
 - Data with `NaN` or infinite samples is rejected.
 - Near padded data, half the width of a boxcar is rounded down, as in the original Python 2 script.
-- Since December 2026 ([#287][pr287]), `PRESTO` keeps a block whose noise is normal once its brightest pulse is left out. This is not implemented here yet.
 
 </div>
 
 [gitmoji]: https://gitmoji.dev
 [paper]: https://doi.org/10.1086/378231
 [presto]: https://github.com/scottransom/presto
-[pr287]: https://github.com/scottransom/presto/pull/287
 [tdd]: https://github.com/astrogewgaw/TimeDomainRadioData.jl
 [dedispersion]: https://github.com/astrogewgaw/Dedispersion.jl
 [prestofiles]: https://github.com/astrogewgaw/PRESTOFiles.jl

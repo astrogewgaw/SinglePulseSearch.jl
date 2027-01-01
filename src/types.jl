@@ -8,12 +8,6 @@ Largest boxcar width (in samples) searched when `maxwidth` is not set.
 """
 const MAX_DOWNFACT = 30
 
-"""
-Fewest live blocks for which blocks with unusual variance are flagged. With fewer, the
-spread of the block σ values is estimated so poorly that good blocks are often flagged.
-"""
-const MIN_BADBLOCKS = 50
-
 const VALID_DETRENDFACTS = (1, 2, 4, 8, 16, 32)
 
 """
@@ -48,8 +42,8 @@ Parameters of the search. They correspond to the options of PRESTO's
 - `detrendfact` (`-d`): detrending block length is `detrendfact * 1000` samples.
   Must be one of $(VALID_DETRENDFACTS).
 - `fast` (`-f`): subtract each block's median instead of a linear fit.
-- `badblocks` (inverse of `-b`): flag and zero blocks with unusual variance. Needs at
-  least $(MIN_BADBLOCKS) blocks that are not constant, and is skipped with fewer.
+- `badblocks` (inverse of `-b`): flag and zero blocks with unusual variance, unless it
+  is normal once the brightest pulse in the block is left out.
 """
 struct SearchConfig
     threshold::Float64

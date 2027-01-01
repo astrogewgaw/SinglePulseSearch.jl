@@ -32,7 +32,7 @@ function presto_input()
     x[60_001:61_000] .*= 8
     x[90_001:93_000] .= 0
     for (p, w, snr) in (
-            (40_400, 1, 15), (79_990, 20, 14), (123_300, 4, 12), (150_400, 100, 10),
+            (40_400, 1, 15), (79_990, 20, 14), (123_300, 4, 12), (150_400, 100, 15),
             (203_300, 9, 12),
         )
         x[(p + 1):(p + w)] .+= Float32(snr / sqrt(w))
@@ -190,8 +190,8 @@ end
     end
 
     @testset "Same candidates as PRESTO" begin
-        # Written by PRESTO's own single_pulse_search.py, at commit 0ea93177 (before
-        # PR #287), run with `-p -m 0.15`, with numpy in place of its FFT and of scipy's
+        # Written by PRESTO's own single_pulse_search.py, at commit a4899763
+        # (31 December 2026), run with `-p -m 0.15`, with numpy in place of its FFT and of scipy's
         # `detrend`.
         lines = readlines(joinpath(@__DIR__, "data", "presto.singlepulse"))
         rows = [split(l) for l in lines if !startswith(l, "#")]
@@ -266,10 +266,22 @@ end
         end
         @test isempty(single_pulse_search(fill(7.3f0, 10_000), 1.0e-3))
 
-        # Too few blocks to tell which ones are bad: none are flagged.
-        for nblocks in (3, 10, 49)
-            @test !any(normalise_blocks!(randn(rng, Float32, 1_000nblocks), 1_000))
+        # With few blocks, only the noisy one is flagged.
+        for nblocks in (3, 10, 30)
+            b = randn(rng, Float32, 1_000nblocks)
+            @test !any(normalise_blocks!(copy(b), 1_000))
+            b[1_001:2_000] .*= 3
+            @test findall(normalise_blocks!(b, 1_000)) == [2]
         end
+
+        # A bright, wide pulse raises the σ of its block, but the block is kept.
+        b = randn(rng, Float32, 200_000)
+        b[50_401:50_500] .+= 4
+        @test !any(normalise_blocks!(copy(b), 1_000; maxdownfact = 100))
+        @test any(
+            c -> c.downfact == 100 && abs(c.sample - 50_450) <= 5,
+            single_pulse_search(b, 1.0e-3; maxwidth = 0.1),
+        )
 
         # Padding at the very end of the data is dropped before searching.
         z = randn(rng, Float32, 100_000)
