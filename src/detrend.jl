@@ -38,10 +38,6 @@ function robust_std(sorted::AbstractVector)
     return sqrt(s / (0.95 * n)) * 1.148
 end
 
-# Python-style indexing helpers, used to reproduce PRESTO's slicing exactly.
-_pyindex(i::Integer, n::Integer) = (i < 0 ? n + i : i) + 1
-_pystop(i::Integer, n::Integer) = i < 0 ? n + i : min(i, n)
-
 """
     pseudo_median(stds) -> (median_stds, std_stds)
 
@@ -52,13 +48,13 @@ median and (population) standard deviation of what remains are returned.
 function pseudo_median(stds::AbstractVector{<:Real})
     s = sort(Float64.(stds))
     n = length(s)
-    n >= 3 || throw(ArgumentError("need at least 3 blocks, got $n"))
+    n >= 4 || throw(ArgumentError("need at least 4 blocks, got $n"))
     h = n ÷ 2
     locut = argmax(view(s, 2:(h + 1)) .- view(s, 1:h))            # = numpy argmax + 1
     hicut = (argmax(view(s, (h + 2):n) .- view(s, (h + 1):(n - 1))) - 1) + h - 2
-    kept = view(s, (locut + 1):_pystop(hicut, n))
+    kept = view(s, (locut + 1):hicut)
     std_stds = isempty(kept) ? NaN : std(kept; corrected = false)
-    median_stds = s[_pyindex(fld(locut + hicut, 2), n)]
+    median_stds = s[(locut + hicut) ÷ 2 + 1]
     return median_stds, std_stds
 end
 
@@ -69,8 +65,10 @@ Split `ts` into blocks of `detrendlen` samples (the last block takes the remaind
 detrend each block, divide it by its robust standard deviation and zero out bad blocks,
 all in place. Returns a mask over blocks that is `true` for bad or dead blocks.
 
-Dead blocks (σ ≤ 10⁻³ × median σ) are always flagged. If `badblocks` is set, blocks whose
-σ is more than 4 spreads from the pseudo-median are flagged as well.
+Dead blocks (constant, or with σ ≤ 10⁻³ × median σ) are always flagged. If `badblocks` is
+set, and there are at least $(MIN_BADBLOCKS) blocks that are not constant, blocks whose σ is
+more than 4 spreads from the pseudo-median are flagged as well. Unlike in PRESTO, constant
+blocks (padding) do not count towards the median, the pseudo-median or the spread.
 """
 function normalise_blocks!(
         ts::AbstractVector{T},
@@ -87,6 +85,7 @@ function normalise_blocks!(
     )
     ranges = block_ranges(N, detrendlen)
 
+    flat = [allequal(view(ts, r)) for r in ranges]
     stds = zeros(Float64, numblocks)
     tmp = similar(ts, 0)
     for (ii, r) in enumerate(ranges)
@@ -106,21 +105,18 @@ function normalise_blocks!(
         stds[ii] = robust_std(tmp)
     end
 
-    median_stds, std_stds = pseudo_median(stds)
-    isbad = falses(numblocks)
-    dead = stds .<= 1.0e-3 * median(stds)
-    if badblocks
+    isbad = BitVector(flat)
+    live = stds[.!flat]
+    isempty(live) || (isbad .|= stds .<= 1.0e-3 * median(live))
+    if badblocks && length(live) >= MIN_BADBLOCKS
+        median_stds, std_stds = pseudo_median(live)
         lo, hi = median_stds - 4std_stds, median_stds + 4std_stds
-        isbad .= (stds .< lo) .| (stds .> hi)
+        isbad .|= (stds .< lo) .| (stds .> hi)
     end
-    isbad .|= dead
-    stds[isbad] .= median_stds
 
     for (ii, r) in enumerate(ranges)
-        view(ts, r) ./= stds[ii]
-    end
-    for (ii, r) in enumerate(ranges)
-        isbad[ii] && fill!(view(ts, r), zero(T))
+        block = view(ts, r)
+        isbad[ii] ? fill!(block, zero(T)) : (block ./= stds[ii])
     end
     return isbad
 end

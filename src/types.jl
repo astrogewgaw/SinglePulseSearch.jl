@@ -8,6 +8,12 @@ Largest boxcar width (in samples) searched when `maxwidth` is not set.
 """
 const MAX_DOWNFACT = 30
 
+"""
+Fewest live blocks for which blocks with unusual variance are flagged. With fewer, the
+spread of the block σ values is estimated so poorly that good blocks are often flagged.
+"""
+const MIN_BADBLOCKS = 50
+
 const VALID_DETRENDFACTS = (1, 2, 4, 8, 16, 32)
 
 """
@@ -38,11 +44,12 @@ Parameters of the search. They correspond to the options of PRESTO's
 
 - `threshold` (`-t`): significance threshold (σ) for candidates.
 - `maxwidth` (`-m`): largest boxcar width to try, in seconds. `0` means up to
-  $(MAX_DOWNFACT) samples.
+  $(MAX_DOWNFACT) samples. No boxcar is wider than $(last(DEFAULT_DOWNFACTS)) samples.
 - `detrendfact` (`-d`): detrending block length is `detrendfact * 1000` samples.
   Must be one of $(VALID_DETRENDFACTS).
 - `fast` (`-f`): subtract each block's median instead of a linear fit.
-- `badblocks` (inverse of `-b`): flag and zero blocks with unusual variance.
+- `badblocks` (inverse of `-b`): flag and zero blocks with unusual variance. Needs at
+  least $(MIN_BADBLOCKS) blocks that are not constant, and is skipped with fewer.
 """
 struct SearchConfig
     threshold::Float64
@@ -81,7 +88,9 @@ end
 """
     SearchGeometry
 
-Chunk and block lengths derived from a [`SearchConfig`](@ref), following PRESTO.
+Chunk and block lengths derived from a [`SearchConfig`](@ref), following PRESTO, except
+that `fftlen` is 8400 rather than 8192 for chunks of 8000 samples. The overlap must be at
+least half the widest boxcar (150 samples), or the convolution wraps around the chunk.
 """
 struct SearchGeometry
     detrendlen::Int
@@ -93,7 +102,7 @@ end
 function SearchGeometry(cfg::SearchConfig)
     detrendlen = cfg.detrendfact * 1000
     chunklen = 8000
-    fftlen = 8192
+    fftlen = 8400
     if detrendlen > chunklen
         chunklen = detrendlen
         fftlen = nextpow(2, chunklen)

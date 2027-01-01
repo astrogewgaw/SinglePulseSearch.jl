@@ -24,6 +24,22 @@ function cand(sample, sigma, d)
     return SinglePulseCandidate(0.0, sigma, sample * 1.0e-3, sample, d)
 end
 
+# Noise with a slow drift, pulses (one across a chunk edge, one in the last, partial
+# chunk), a noisy block and padding: the input of `data/presto.singlepulse`.
+function presto_input()
+    N = 203_700
+    x = randn(StableRNG(8), Float32, N) .+ Float32.(abs2.((1:N) ./ 60_000))
+    x[60_001:61_000] .*= 8
+    x[90_001:93_000] .= 0
+    for (p, w, snr) in (
+            (40_400, 1, 15), (79_990, 20, 14), (123_300, 4, 12), (150_400, 100, 10),
+            (203_300, 9, 12),
+        )
+        x[(p + 1):(p + w)] .+= Float32(snr / sqrt(w))
+    end
+    return x
+end
+
 @testset "SinglePulseSearch.jl" begin
     @testset "Configuration" begin
         cfg = SearchConfig()
@@ -36,7 +52,7 @@ end
 
         g = SearchGeometry(SearchConfig())
         @test (g.detrendlen, g.chunklen, g.fftlen, g.overlap) ==
-            (1000, 8000, 8192, 96)
+            (1000, 8000, 8400, 200)
         g = SearchGeometry(SearchConfig(detrendfact = 16))
         @test (g.detrendlen, g.chunklen, g.fftlen, g.overlap) ==
             (16000, 16000, 16384, 192)
@@ -87,8 +103,8 @@ end
 
         @test block_ranges(3500, 1000) == [1:1000, 1001:2000, 2001:3500]
 
-        # One noisy block and one dead block among 40.
-        x = randn(rng, Float32, 40_000)
+        # One noisy block and one dead block among 60.
+        x = randn(rng, Float32, 60_000)
         x[10_001:11_000] .*= 10
         x[20_001:21_000] .= 0
         isbad = normalise_blocks!(x, 1000)
@@ -173,6 +189,37 @@ end
         )
     end
 
+    @testset "Same candidates as PRESTO" begin
+        # Written by PRESTO's own single_pulse_search.py, at commit 0ea93177 (before
+        # PR #287), run with `-p -m 0.15`, with numpy in place of its FFT and of scipy's
+        # `detrend`.
+        lines = readlines(joinpath(@__DIR__, "data", "presto.singlepulse"))
+        rows = [split(l) for l in lines if !startswith(l, "#")]
+        cands = single_pulse_search(presto_input(), 1.0e-3; maxwidth = 0.15)
+        @test [(c.sample, c.downfact) for c in cands] ==
+            [(parse(Int, r[4]), parse(Int, r[5])) for r in rows]
+        # PRESTO prints σ with two decimals.
+        @test all(
+            ((c, r),) -> abs(c.sigma - parse(Float64, r[2])) < 0.01, zip(cands, rows)
+        )
+    end
+
+    @testset "Wide boxcars do not wrap around a chunk" begin
+        x = randn(StableRNG(9), Float32, 200_000)
+        x[8_061:8_090] .+= 12                  # bright, just after the first chunk
+        cands = single_pulse_search(x, 1.0e-3; maxwidth = 0.3, badblocks = false)
+        @test any(c -> abs(c.sample - 8_075) <= 1 && c.downfact == 30, cands)
+        @test !any(c -> c.sample < 7_000 && c.sigma > 7, cands)
+    end
+
+    @testset "NaN and Inf" begin
+        x = randn(StableRNG(10), Float32, 20_000)
+        for bad in (NaN32, Inf32)
+            x[5_000] = bad
+            @test_throws ArgumentError single_pulse_search(x, 1.0e-3)
+        end
+    end
+
     @testset "Noise only" begin
         rng = StableRNG(4)
         cands = single_pulse_search(
@@ -207,6 +254,22 @@ end
         @test any(c -> abs(c.sample - 99_990) <= 10, c1)
         @test !any(c -> abs(c.sample - 99_990) <= 10, c2)
         @test any(c -> abs(c.sample - 150_010) <= 10, c2)
+
+        # Padding, even over most of the data, does not change which blocks are bad.
+        for pad in (0.0f0, 7.3f0), ngood in (400_000, 100_000)
+            p = randn(rng, Float32, 1_000_000) .+ pad
+            p[50_501:50_510] .+= 12 / sqrt(10)
+            p[(ngood + 1):end] .= pad
+            good = p[1:ngood]
+            @test single_pulse_search(p, 1.0e-3) == single_pulse_search(good, 1.0e-3)
+            @test any(c -> abs(c.sample - 50_505) <= 5, single_pulse_search(p, 1.0e-3))
+        end
+        @test isempty(single_pulse_search(fill(7.3f0, 10_000), 1.0e-3))
+
+        # Too few blocks to tell which ones are bad: none are flagged.
+        for nblocks in (3, 10, 49)
+            @test !any(normalise_blocks!(randn(rng, Float32, 1_000nblocks), 1_000))
+        end
 
         # Padding at the very end of the data is dropped before searching.
         z = randn(rng, Float32, 100_000)

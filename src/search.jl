@@ -25,6 +25,9 @@ function _search!(
         @warn "Skipping DM = $dm: $N samples is fewer than 3 blocks of $detrendlen samples."
         return cands
     end
+    # The FFTs would spread a single NaN or Inf over its whole chunk.
+    all(isfinite, ts) ||
+        throw(ArgumentError("the time series at DM = $dm has NaN or Inf samples"))
     isbad = normalise_blocks!(
         ts, detrendlen; fast = cfg.fast, badblocks = cfg.badblocks
     )
@@ -98,7 +101,8 @@ end
 
 Search the dedispersed time series `x` (sampling time `dt` seconds) for single pulses by
 matched filtering with boxcars, following PRESTO's `single_pulse_search.py`. Returns a
-`Vector{SinglePulseCandidate}` sorted by sample. `x` is not modified.
+`Vector{SinglePulseCandidate}` sorted by sample. `x` is not modified. Throws an
+`ArgumentError` if `x` has NaN or infinite samples.
 
 `dm` is only recorded in the candidates. `offregions`, if given, is a sorted collection of
 `(off, on)` pairs of zero-based sample indices delimiting padded stretches of data: `off` is
